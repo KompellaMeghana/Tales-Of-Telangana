@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <title>Tales of Telangana</title>
+    <!-- Prevent Chrome's own "Translate this page?" InfoBar from appearing -->
+    <meta name="google" content="notranslate">
+
+    <style>
+      /* ── Kill ALL Google Translate UI chrome before JS runs ── */
+
+      /* Banner iframe */
+      .goog-te-banner-frame,
+      iframe.goog-te-banner-frame { display: none !important; height: 0 !important; }
+
+      /* Prevent body from being pushed down */
+      body { top: 0 !important; margin-top: 0 !important; }
+      body.translated-ltr, body.translated-rtl { top: 0 !important; }
+
+      /* Tooltips & balloon */
+      .goog-te-balloon-frame,
+      .goog-tooltip,
+      #goog-gt-tt,
+      .goog-tooltip-content,
+      .goog-tooltip-card { display: none !important; }
+
+      /* The floating "Google Translate" tab / gadget bar */
+      .goog-te-gadget,
+      .goog-te-gadget-simple,
+      .goog-te-gadget-icon,
+      .skiptranslate,
+      #goog-gt-,
+      .VIpgJd-ZVi9od-aZ2wEe,
+      .VIpgJd-ZVi9od-aZ2wEe-OiiCO,
+      .VIpgJd-ZVi9od-xl07Ob,
+      .VIpgJd-ZVi9od-xl07Ob-lTBxed { display: none !important; height: 0 !important; }
+
+      /* Off-screen so widget initialises but stays invisible */
+      #google_translate_element {
+        position: absolute !important;
+        top: -9999px !important; left: -9999px !important;
+        height: 0 !important; overflow: hidden !important;
+        pointer-events: none !important;
+      }
+    </style>
+
+    <script>
+      /* ── Force English on every fresh load by wiping googtrans cookie ── */
+      (function() {
+        // Remove any stored Google Translate language preference
+        // (covers root path and all sub-paths, both domain variants)
+        var cookieNames = ['googtrans'];
+        var domains = [location.hostname, '.' + location.hostname, ''];
+        var paths = ['/', location.pathname];
+        cookieNames.forEach(function(name) {
+          domains.forEach(function(domain) {
+            paths.forEach(function(path) {
+              document.cookie = name + '=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=' + path +
+                (domain ? '; domain=' + domain : '') + ';';
+            });
+          });
+        });
+        // Also clear via /en/en pattern that GT uses
+        document.cookie = 'googtrans=/en/en; path=/; domain=' + location.hostname + ';';
+        document.cookie = 'googtrans=/en/en; path=/; domain=.' + location.hostname + ';';
+      })();
+
+      /* ── Widget init ──────────────────────────────────────────────────── */
+      function googleTranslateElementInit() {
+        new google.translate.TranslateElement({
+          pageLanguage: 'en',
+          includedLanguages: 'hi,te,ta,kn,ml,bn,gu,mr,pa,or,ur,as,sa,kok,ne,sd,mai,doi,ks,mni,sat,en',
+          autoDisplay: false
+        }, 'google_translate_element');
+      }
+
+      /* ── Language switch (called from React) ─────────────────────────── */
+      window.switchGoogleTranslateLang = function(langCode) {
+        var tries = 0;
+        (function go() {
+          var combo = document.querySelector('.goog-te-combo');
+          if (combo) {
+            combo.value = langCode;
+            combo.dispatchEvent(new Event('change', { bubbles: true }));
+          } else if (tries++ < 30) { setTimeout(go, 200); }
+        })();
+      };
+
+      /* ── Banner kill ──────────────────────────────────────────────────── */
+      function killBanner() {
+        // Delete the banner iframes from the DOM
+        document.querySelectorAll(
+          'iframe.goog-te-banner-frame, .goog-te-banner-frame'
+        ).forEach(function(el) { el.remove(); });
+        // Reset body.top that Google sets inline
+        if (document.body) {
+          document.body.style.removeProperty('top');
+        }
+      }
+
+      /* ── rAF debounce: kills banner before each paint, max once per frame ──
+         Even with 1000 React mutations/sec this fires at most 60×/sec (rAF rate).
+         The banner is removed before the browser paints it — user never sees it. */
+      var _killPending = false;
+      function scheduleKill() {
+        if (_killPending) return;
+        _killPending = true;
+        requestAnimationFrame(function() { _killPending = false; killBanner(); });
+      }
+
+      /* ── Wire everything up after DOM is ready ───────────────────────── */
+      document.addEventListener('DOMContentLoaded', function() {
+        // Intercept body.style.top AFTER body exists (safe to compare this)
+        var _orig = CSSStyleDeclaration.prototype.setProperty;
+        CSSStyleDeclaration.prototype.setProperty = function(p, v, pri) {
+          if (p === 'top' && document.body && this === document.body.style) return;
+          _orig.call(this, p, v, pri);
+        };
+
+        // Initial kill
+        killBanner();
+
+        // Watch the whole document (subtree:true needed to catch GT's banner),
+        // but debounced so React re-renders don't cause overhead.
+        var mo = new MutationObserver(scheduleKill);
+        mo.observe(document.documentElement, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['style', 'class']
+        });
+
+        // Backup interval: 500ms × 20 = 10 seconds, then stops.
+        // After 10s the banner is dead and won't come back.
+        var ticks = 0;
+        var iv = setInterval(function() {
+          killBanner();
+          if (++ticks >= 20) clearInterval(iv);
+        }, 500);
+      });
+    </script>
+
+    <script src="https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit"></script>
+  </head>
+  <body>
+    <div id="google_translate_element"></div>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>
